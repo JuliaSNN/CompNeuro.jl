@@ -6,8 +6,8 @@ using CompNeuro
 
 ## AdEx model
 function adex!(du, u, p, t)
-    @unpack C, V_L, I_ext, ΔT, θ, a, b,  R, τm, τw = p
-    du[1] = 1/τm * (- (u[1] - V_L) + ΔT *exp((u[1] - θ)/ΔT)) + (-u[2] + I_ext)/C
+    @unpack C, V_L, I_ext, ΔT, θ, a, b,  R, τu, τw = p
+    du[1] = 1/τu * (- (u[1] - V_L) + ΔT *exp((u[1] - θ)/ΔT)) + (-u[2] + I_ext)/C
     du[2] = 1/τw *(a*( u[1]- V_L) - u[2])
 end
 
@@ -35,7 +35,7 @@ p = (C=50,
     a=-4.0, 
     b=7.0, 
     R=0.5, 
-    τm=7, 
+    τu=7, 
     τw=150
 )
 
@@ -43,7 +43,6 @@ p = (C=50,
     I_ext=95.0
     spike_times = Float64[]
     t_impulse=20.0
-    ϵ = 20/140
     A=0.0
 end
 
