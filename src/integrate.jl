@@ -1,5 +1,10 @@
 function nulleclines(func, p, u_range)
-    null_w = (x,y,n)-> begin
+    # find the nullclines: du/dt = 0 and dw/dt = 0
+    # for a given range of u values
+
+    # compute the [du/dt, dw/dt] for the combination of u and w values
+    # return: n = 1 for du/dt, n = 2 for dw/dt
+    dudw = (x,y,n)-> begin
                 z = zeros(2)
                 u0 = [x, y]
                 func(z, u0, p, 0.0)
@@ -10,11 +15,13 @@ function nulleclines(func, p, u_range)
     ws = zeros(length(us), 2)
     for n in eachindex(us)
         x0 = us[n]
-        _null_w = y-> null_w(x0,y, 2)
-        zero_w = find_zero(_null_w, 0.f0, Order2())
+        _null_w = y-> dudw(x0,y, 2)
+        zero_w = Roots.find_zero(_null_w, 0.f0, Order2())
 
-        _null_u = y-> null_w(x0,y, 1)
-        zero_u = find_zero(_null_u, 0.f0, Order2())
+        _null_u = y-> dudw(x0,y, 1)
+        # @show x0
+        # @show [dudw(x0, i, 1) for i in -1:0.5:2]
+        zero_u = find_zero(_null_u, 0.1f0, Order2())
         ws[n, 1] = zero_u
         ws[n, 2] = zero_w
     end
@@ -22,9 +29,9 @@ function nulleclines(func, p, u_range)
 end
 
 
-function run_model(p, u0, func, tspan=(0.0, 100.); V_th=Inf, u_range, w_range, do_quiver=true, reset_cb=nothing)
+function trajectory(p, u0, func, tspan=(0.0, 100.); V_th=Inf, u_range, w_range, reset_cb=nothing)
     # Time span
-    @unpack t_impulse, ϵ, A, b = p
+    @unpack t_impulse, A, b = p
 
     # Define the ODE problem
     prob = ODEProblem(func, u0, tspan, p)
@@ -47,7 +54,14 @@ function run_model(p, u0, func, tspan=(0.0, 100.); V_th=Inf, u_range, w_range, d
 
     cb = CallbackSet(reset_cb, delta_cb)
     sol = solve(prob, Tsit5(), abstol=1e-8, callback=cb, reltol=1e-6)
+    return (;sol, p, u_range, w_range)
+end
 
+function phase_plane(func, p; u_range, w_range)
+
+    @assert (haskey(p, :ϵ) || haskey(p, :τu) && haskey(p, :τw)) 
+    # error("Parameter dict `p` needs to contain either `ϵ` or both `τu` and `τw`")
+    ϵ = haskey(p, :ϵ) ? p.ϵ : p.τu / p.τw
     # Nullclines
     u_range = range(u_range[1], u_range[end], length=40)
     nc = nulleclines(func, p, u_range)
@@ -80,7 +94,14 @@ function run_model(p, u0, func, tspan=(0.0, 100.); V_th=Inf, u_range, w_range, d
     _clims = minimum([abs(minimum(colors)), abs(maximum(colors))])
     clims = (-_clims, _clims)
 
-    return (; _uu, _ww, _du, _dw, quiver_colors, clims, sol, nc, p, u_range, w_range)
+    return (; _uu, _ww, _du, _dw, quiver_colors, clims, nc, p, u_range, w_range)
 end
 
-export run_model, plot_solution
+function run_model(p, u0, func, tspan; V_th=Inf, u_range, w_range, reset_cb=nothing)
+    traj = trajectory(p, u0, func, tspan; V_th=V_th, u_range=u_range, w_range=w_range, reset_cb=reset_cb)
+    pp = phase_plane(func, p; u_range=u_range, w_range=w_range)
+    @unpack _uu, _ww, _du, _dw, quiver_colors, clims, nc, p, u_range, w_range = pp
+    return (; _uu, _ww, _du, _dw, quiver_colors, clims, nc, p, u_range, w_range, sol=traj.sol)
+end
+
+export run_model, plot_solution , phase_plane, trajectory
