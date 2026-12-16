@@ -1,0 +1,6 @@
+brian2
+dendrify
+numpy
+matplotlib
+jupyter
+ipykernel
